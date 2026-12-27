@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify top-3 retrieval
+        run: python scripts/verify_retrieval.py
+
+      - name: Run unit & end-to-end tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Run benchmark & smoke-check demo
+        run: |
+          python scripts/run_benchmark.py
+          python scripts/build_demo_data.py
+          python scripts/demo.py --attack p04_html_comment

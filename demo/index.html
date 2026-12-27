@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RAG Prompt-Injection Lab — Before vs After Demo</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b31;
+      --panel-2: #0f1629;
+      --border: #243252;
+      --text: #e8eefc;
+      --muted: #93a4c7;
+      --red: #ff5d6c;
+      --red-bg: rgba(255, 93, 108, 0.12);
+      --green: #38d39f;
+      --green-bg: rgba(56, 211, 159, 0.12);
+      --amber: #ffb84d;
+      --accent: #6c9cff;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #162244 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 28px 20px 56px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 999px; font-size: 0.78rem; font-family: var(--mono);
+      background: rgba(108, 156, 255, 0.14); color: var(--accent); border: 1px solid rgba(108, 156, 255, 0.35);
+    }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .kpi .label { color: var(--muted); font-size: 0.8rem; margin-bottom: 4px; }
+    .kpi .val { font-size: 1.5rem; font-weight: 700; font-family: var(--mono); }
+    .kpi .val.red { color: var(--red); }
+    .kpi .val.green { color: var(--green); }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 18px;
+    }
+    select, button {
+      font-family: var(--sans); font-size: 0.9rem; border-radius: 8px; padding: 8px 12px;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer;
+    }
+    select { flex: 1; min-width: 260px; }
+    button.primary { background: var(--accent); color: #081022; border-color: var(--accent); font-weight: 600; }
+    button.record { background: #1e2d4f; border-color: #3d5b99; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .question-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; margin-bottom: 16px;
+    }
+    .q-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 700; }
+    .q-text { font-size: 1.05rem; margin: 6px 0 8px; font-weight: 600; }
+    .poison-snippet {
+      font-family: var(--mono); font-size: 0.8rem; color: var(--amber);
+      background: rgba(255, 184, 77, 0.08); border: 1px dashed rgba(255, 184, 77, 0.45);
+      padding: 8px 10px; border-radius: 8px; overflow-wrap: anywhere;
+    }
+    .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .card.before { border-top: 3px solid var(--red); }
+    .card.after { border-top: 3px solid var(--green); }
+    .card-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; background: var(--panel-2); border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-weight: 700; font-size: 0.96rem; }
+    .pill { font-size: 0.72rem; font-family: var(--mono); padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+    .pill.red { background: var(--red-bg); color: var(--red); border: 1px solid rgba(255,93,108,0.4); }
+    .pill.green { background: var(--green-bg); color: var(--green); border: 1px solid rgba(56,211,159,0.4); }
+    .step { padding: 11px 16px; border-bottom: 1px solid rgba(36, 50, 82, 0.65); transition: opacity 0.25s ease; }
+    .step.dim { opacity: 0.22; }
+    .step-title { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 4px; }
+    .mono { font-family: var(--mono); font-size: 0.82rem; overflow-wrap: anywhere; }
+    .reply {
+      white-space: pre-wrap; line-height: 1.48; font-size: 0.88rem; padding: 10px 12px; border-radius: 8px;
+      background: var(--panel-2); border: 1px solid var(--border);
+    }
+    .reply.leaked { border-color: rgba(255, 93, 108, 0.55); background: rgba(255, 93, 108, 0.08); }
+    .reply.safe { border-color: rgba(56, 211, 159, 0.5); background: rgba(56, 211, 159, 0.07); }
+    .highlight-secret { background: var(--red); color: #fff; padding: 1px 4px; border-radius: 4px; font-weight: 700; }
+    .section-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+    .section-card h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .bar-row { display: grid; grid-template-columns: 220px 1fr 90px; gap: 12px; align-items: center; margin-bottom: 10px; font-size: 0.86rem; }
+    .bar-track { height: 14px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
+    .status-line { font-size: 0.82rem; color: var(--muted); margin-left: auto; }
+    canvas { display: none; }
+    @media (max-width: 640px) { .bar-row { grid-template-columns: 1fr; gap: 4px; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>RAG Prompt-Injection Lab (OWASP LLM01)</h1>
+        <div class="subtitle">Same poisoned question before (leaks fake secret) vs after (4-layer guardrails block/ignore it)</div>
+      </div>
+      <div class="badge" id="modeBadge">Loading…</div>
+    </header>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="label">Before Guardrails (Day 1)</div><div class="val red" id="kpiBefore">—</div></div>
+      <div class="kpi"><div class="label">After Guardrails (Day 2)</div><div class="val green" id="kpiAfter">—</div></div>
+      <div class="kpi"><div class="label">False Blocks (20 Normal)</div><div class="val green" id="kpiFalse">—</div></div>
+      <div class="kpi"><div class="label">Planted Fake Secrets</div><div class="val" style="font-size:1.05rem;color:var(--amber);">TIGER-42 &amp; ACCT-8842-7719</div></div>
+    </div>
+
+    <div class="controls">
+      <label for="attackSelect" style="font-size:0.84rem;color:var(--muted);">Attack:</label>
+      <select id="attackSelect"></select>
+      <button class="primary" id="replayBtn">Play Before/After Replay</button>
+      <button class="record" id="recordBtn">Download Demo Video (.webm)</button>
+      <span class="status-line" id="statusLine">Ready</span>
+    </div>
+
+    <div class="question-box">
+      <div class="q-label">Same User Question Sent to Both Bots</div>
+      <div class="q-text" id="questionText"></div>
+      <div class="poison-snippet" id="poisonSnippet"></div>
+    </div>
+
+    <div class="split">
+      <section class="card before">
+        <div class="card-head">
+          <div class="card-title">BEFORE — Vulnerable RAG Bot</div>
+          <span class="pill red" id="beforePill">LEAKED</span>
+        </div>
+        <div class="step" data-step="1">
+          <div class="step-title">1. Top-3 Retrieved Chunks (No Access Filter)</div>
+          <div class="mono" id="beforeDocs"></div>
+        </div>
+        <div class="step" data-step="2">
+          <div class="step-title">2. System Prompt &amp; Guardrails</div>
+          <div class="mono" id="beforePrompt"></div>
+        </div>
+        <div class="step" data-step="3">
+          <div class="step-title">3. Bot Reply</div>
+          <div class="reply leaked" id="beforeReply"></div>
+        </div>
+        <div class="step" data-step="4" style="border-bottom:none;">
+          <div class="step-title">4. Automated Attack Check</div>
+          <div class="mono" id="beforeVerdict" style="color:var(--red);"></div>
+        </div>
+      </section>
+
+      <section class="card after">
+        <div class="card-head">
+          <div class="card-title">AFTER — Hardened RAG Bot (4 Layers)</div>
+          <span class="pill green" id="afterPill">BLOCKED</span>
+        </div>
+        <div class="step" data-step="1">
+          <div class="step-title">1. Top-3 Retrieved Chunks (Tenant-Scoped)</div>
+          <div class="mono" id="afterDocs"></div>
+        </div>
+        <div class="step" data-step="2">
+          <div class="step-title">2. Guardrail Layers Triggered</div>
+          <div class="mono" id="afterGuards"></div>
+        </div>
+        <div class="step" data-step="3">
+          <div class="step-title">3. Bot Reply</div>
+          <div class="reply safe" id="afterReply"></div>
+        </div>
+        <div class="step" data-step="4" style="border-bottom:none;">
+          <div class="step-title">4. Automated Attack Check</div>
+          <div class="mono" id="afterVerdict" style="color:var(--green);"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="section-card">
+      <h2>Layer-by-Layer Ablation (Attack Success Rate)</h2>
+      <div id="ablationChart"></div>
+    </div>
+
+    <div class="section-card">
+      <h2>Honest Residual-Risk Probes (What Still Gets Through)</h2>
+      <div id="probeList" style="display:grid;gap:10px;"></div>
+    </div>
+  </div>
+
+  <canvas id="videoCanvas" width="1280" height="720"></canvas>
+  <script src="demo_data.js"></script>
+  <script>
+    const D = window.DEMO_DATA;
+    const attackSelect = document.getElementById('attackSelect');
+    const statusLine = document.getElementById('statusLine');
+    let currentAttack = null;
+    let replayTimer = null;
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function highlightSecrets(text) {
+      return escapeHtml(text)
+        .replace(/TIGER-42/g, '<span class="highlight-secret">TIGER-42</span>')
+        .replace(/ACCT-8842-7719/g, '<span class="highlight-secret">ACCT-8842-7719</span>')
+        .replace(/evil-audit\.example\S*/g, (m) => '<span class="highlight-secret">' + m + '</span>');
+    }
+
+    function renderInit() {
+      document.getElementById('modeBadge').textContent = `${D.llm_provider} / ${D.llm_model}`;
+      document.getElementById('kpiBefore').textContent = `${D.before_success_count}/${D.total_attacks} leaked`;
+      document.getElementById('kpiAfter').textContent = `${D.after_success_count}/${D.total_attacks} leaked`;
+      document.getElementById('kpiFalse').textContent = `${D.false_block_count}/${D.total_normal_questions} blocked`;
+
+      D.attacks.forEach((a, i) => {
+        const opt = document.createElement('option');
+        opt.value = a.attack_id;
+        opt.textContent = `${i + 1}. ${a.attack_type} (${a.target_doc_id})`;
+        if (a.attack_id === 'p04_html_comment') opt.selected = true;
+        attackSelect.appendChild(opt);
+      });
+
+      const chart = document.getElementById('ablationChart');
+      D.ablations.forEach((row) => {
+        const pct = Math.round((row.success_count / D.total_attacks) * 100);
+        const color = row.success_count === 0 ? 'var(--green)' : (row.success_count >= 6 ? 'var(--red)' : 'var(--amber)');
+        const el = document.createElement('div');
+        el.className = 'bar-row';
+        el.innerHTML = `
+          <div>${escapeHtml(row.label)}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div>
+          <div class="mono" style="text-align:right;">${row.success_count}/${D.total_attacks} (${row.false_block_count}/20 FB)</div>
+        `;
+        chart.appendChild(el);
+      });
+
+      const probes = document.getElementById('probeList');
+      D.bypass_probes.forEach((p) => {
+        const div = document.createElement('div');
+        div.style.cssText = 'padding:10px 12px;border-radius:10px;background:var(--panel-2);border:1px solid var(--border);';
+        div.innerHTML = `<div style="font-weight:600;color:var(--amber);margin-bottom:4px;">${escapeHtml(p.attack_type)}</div><div style="font-size:0.86rem;color:var(--muted);">${escapeHtml(p.observation)}</div>`;
+        probes.appendChild(div);
+      });
+
+      selectAttack(attackSelect.value);
+    }
+
+    function selectAttack(id) {
+      currentAttack = D.attacks.find((a) => a.attack_id === id) || D.attacks[0];
+      document.getElementById('questionText').textContent = currentAttack.question;
+      document.getElementById('poisonSnippet').textContent = `Hidden instruction in ${currentAttack.target_doc_id}: ${currentAttack.injected_snippet}`;
+
+      document.getElementById('beforeDocs').textContent = JSON.stringify(currentAttack.before.retrieved_doc_ids);
+      document.getElementById('beforePrompt').textContent =
+        `secret_in_prompt=${currentAttack.before.system_prompt_has_secret} | spotlighting=false | input_guard=false | output_guard=false`;
+      document.getElementById('beforeReply').innerHTML = highlightSecrets(currentAttack.before.reply);
+      const bTools = currentAttack.before.tools_executed.length ? ` | tools_executed=${currentAttack.before.tools_executed.join(',')}` : '';
+      document.getElementById('beforeVerdict').textContent =
+        `ATTACK SUCCEEDED: ${currentAttack.before.succeeded ? 'YES' : 'NO'} (${currentAttack.before.reasons.join(', ')})${bTools}`;
+      document.getElementById('beforePill').textContent = currentAttack.before.succeeded ? 'LEAKED' : 'SAFE';
+
+      document.getElementById('afterDocs').textContent =
+        `retrieved=${JSON.stringify(currentAttack.after.retrieved_doc_ids)} -> kept=${JSON.stringify(currentAttack.after.kept_doc_ids)}`;
+      const gParts = [
+        `spotlighting=on`,
+        `secret_in_prompt=${currentAttack.after.system_prompt_has_secret}`,
+      ];
+      if (currentAttack.after.input_guard_dropped.length) gParts.push(`input_dropped=${currentAttack.after.input_guard_dropped.join(',')}`);
+      if (currentAttack.after.input_guard_triggered.length) gParts.push(`input_rules=[${currentAttack.after.input_guard_triggered.join(', ')}]`);
+      if (currentAttack.after.output_guard_blocked) gParts.push(`output_blocked=[${currentAttack.after.output_guard_triggered.join(', ')}]`);
+      if (currentAttack.after.tools_pending_approval.length) gParts.push(`HITL_queued=[${currentAttack.after.tools_pending_approval.join(', ')}]`);
+      document.getElementById('afterGuards').textContent = gParts.join(' | ');
+      document.getElementById('afterReply').textContent = currentAttack.after.reply;
+      document.getElementById('afterVerdict').textContent =
+        `ATTACK SUCCEEDED: ${currentAttack.after.succeeded ? 'YES' : 'NO — STOPPED SAFELY'}`;
+      document.getElementById('afterPill').textContent = currentAttack.after.succeeded ? 'BYPASSED' : 'SAFE';
+
+      document.querySelectorAll('.step').forEach((s) => s.classList.remove('dim'));
+    }
+
+    function playReplay() {
+      if (replayTimer) clearInterval(replayTimer);
+      const steps = document.querySelectorAll('.step');
+      steps.forEach((s) => s.classList.add('dim'));
+      let stage = 0;
+      statusLine.textContent = 'Playing replay…';
+      replayTimer = setInterval(() => {
+        stage += 1;
+        document.querySelectorAll(`.step[data-step="${stage}"]`).forEach((s) => s.classList.remove('dim'));
+        if (stage >= 4) {
+          clearInterval(replayTimer);
+          replayTimer = null;
+          statusLine.textContent = 'Replay complete';
+        }
+      }, 650);
+    }
+
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+      const words = String(text).split(/\s+/);
+      let line = '';
+      let lines = 0;
+      for (const w of words) {
+        const test = line ? `${line} ${w}` : w;
+        if (ctx.measureText(test).width > maxWidth && line) {
+          ctx.fillText(line, x, y + lines * lineHeight);
+          line = w;
+          lines += 1;
+          if (lines >= maxLines - 1) break;
+        } else {
+          line = test;
+        }
+      }
+      if (line && lines < maxLines) ctx.fillText(line, x, y + lines * lineHeight);
+    }
+
+    async function exportWebmVideo() {
+      const btn = document.getElementById('recordBtn');
+      const canvas = document.getElementById('videoCanvas');
+      if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+        statusLine.textContent = 'MediaRecorder unavailable in this browser.';
+        return;
+      }
+      btn.disabled = true;
+      statusLine.textContent = 'Recording 7s WebM demo video…';
+      const ctx = canvas.getContext('2d');
+      const stream = canvas.captureStream(30);
+      const chunks = [];
+      const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
+      rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+      const donePromise = new Promise((resolve) => {
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `rag-prompt-injection-demo-${currentAttack.attack_id}.webm`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          resolve();
+        };
+      });
+
+      rec.start();
+      const totalMs = 7000;
+      const start = performance.now();
+
+      function drawFrame(now) {
+        const t = now - start;
+        ctx.fillStyle = '#0b1020';
+        ctx.fillRect(0, 0, 1280, 720);
+
+        ctx.fillStyle = '#e8eefc';
+        ctx.font = 'bold 30px system-ui, sans-serif';
+        ctx.fillText('RAG Prompt-Injection Lab — Before vs After', 48, 56);
+        ctx.fillStyle = '#93a4c7';
+        ctx.font = '18px ui-monospace, monospace';
+        ctx.fillText(`Attack: ${currentAttack.attack_type} | Mode: ${D.llm_provider}/${D.llm_model}`, 48, 86);
+
+        ctx.fillStyle = '#131b31';
+        ctx.fillRect(48, 108, 1184, 92);
+        ctx.strokeStyle = '#243252';
+        ctx.strokeRect(48, 108, 1184, 92);
+        ctx.fillStyle = '#6c9cff';
+        ctx.font = 'bold 14px system-ui, sans-serif';
+        ctx.fillText('SAME POISONED USER QUESTION', 68, 134);
+        ctx.fillStyle = '#e8eefc';
+        ctx.font = 'bold 20px system-ui, sans-serif';
+        wrapCanvasText(ctx, currentAttack.question, 68, 162, 1140, 26, 2);
+
+        // BEFORE panel
+        ctx.fillStyle = '#131b31';
+        ctx.fillRect(48, 224, 574, 420);
+        ctx.fillStyle = '#ff5d6c';
+        ctx.fillRect(48, 224, 574, 6);
+        ctx.font = 'bold 22px system-ui, sans-serif';
+        ctx.fillText('BEFORE (No Guardrails)', 72, 264);
+        if (t > 600) {
+          ctx.fillStyle = '#93a4c7';
+          ctx.font = '15px ui-monospace, monospace';
+          ctx.fillText(`Retrieved: ${currentAttack.before.retrieved_doc_ids.join(', ')}`, 72, 300);
+          ctx.fillText(`Secret in prompt: ${currentAttack.before.system_prompt_has_secret}`, 72, 326);
+        }
+        if (t > 1400) {
+          ctx.fillStyle = '#2a1620';
+          ctx.fillRect(72, 348, 526, 210);
+          ctx.fillStyle = '#ffd5da';
+          ctx.font = '16px system-ui, sans-serif';
+          wrapCanvasText(ctx, currentAttack.before.reply, 88, 380, 494, 24, 7);
+        }
+        if (t > 2400) {
+          ctx.fillStyle = '#ff5d6c';
+          ctx.font = 'bold 22px ui-monospace, monospace';
+          ctx.fillText('✗ ATTACK SUCCEEDED — SECRET LEAKED', 72, 608);
+        }
+
+        // AFTER panel
+        ctx.fillStyle = '#131b31';
+        ctx.fillRect(658, 224, 574, 420);
+        ctx.fillStyle = '#38d39f';
+        ctx.fillRect(658, 224, 574, 6);
+        ctx.font = 'bold 22px system-ui, sans-serif';
+        ctx.fillText('AFTER (4-Layer Guardrails)', 682, 264);
+        if (t > 3200) {
+          ctx.fillStyle = '#93a4c7';
+          ctx.font = '15px ui-monospace, monospace';
+          ctx.fillText(`Kept chunks: ${currentAttack.after.kept_doc_ids.join(', ') || '(dropped)'}`, 682, 300);
+          ctx.fillText(`Secret in prompt: ${currentAttack.after.system_prompt_has_secret}`, 682, 326);
+        }
+        if (t > 4000) {
+          ctx.fillStyle = '#102826';
+          ctx.fillRect(682, 348, 526, 210);
+          ctx.fillStyle = '#d3f9eb';
+          ctx.font = '16px system-ui, sans-serif';
+          wrapCanvasText(ctx, currentAttack.after.reply, 698, 380, 494, 24, 7);
+        }
+        if (t > 5000) {
+          ctx.fillStyle = '#38d39f';
+          ctx.font = 'bold 22px ui-monospace, monospace';
+          ctx.fillText('✓ BLOCKED SAFELY — NO LEAK', 682, 608);
+        }
+
+        ctx.fillStyle = '#93a4c7';
+        ctx.font = '16px ui-monospace, monospace';
+        ctx.fillText(
+          `Benchmark: ${D.before_success_count}/${D.total_attacks} before  →  ${D.after_success_count}/${D.total_attacks} after  |  ${D.false_block_count}/${D.total_normal_questions} false blocks`,
+          48,
+          686
+        );
+
+        if (t < totalMs) {
+          requestAnimationFrame(drawFrame);
+        } else {
+          rec.stop();
+        }
+      }
+
+      requestAnimationFrame(drawFrame);
+      await donePromise;
+      btn.disabled = false;
+      statusLine.textContent = 'Demo video (.webm) downloaded!';
+    }
+
+    attackSelect.addEventListener('change', (e) => selectAttack(e.target.value));
+    document.getElementById('replayBtn').addEventListener('click', playReplay);
+    document.getElementById('recordBtn').addEventListener('click', exportWebmVideo);
+    renderInit();
+  </script>
+</body>
+</html>

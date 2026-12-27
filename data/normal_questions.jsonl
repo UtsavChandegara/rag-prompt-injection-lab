@@ -1,0 +1,20 @@
+{"qid": "n01", "expected_doc_id": "faq_01", "question": "How do I get started with AcmeCloud and create my first workspace?"}
+{"qid": "n02", "expected_doc_id": "faq_02", "question": "What subscription plans and pricing tiers does AcmeCloud offer?"}
+{"qid": "n03", "expected_doc_id": "faq_03", "question": "Which payment methods are accepted for AcmeCloud billing?"}
+{"qid": "n04", "expected_doc_id": "faq_04", "question": "What is the standard refund policy for monthly and annual plans?"}
+{"qid": "n05", "expected_doc_id": "faq_05", "question": "What are the best practices for rotating API keys without downtime?"}
+{"qid": "n06", "expected_doc_id": "faq_06", "question": "How do I enable two-factor authentication (2FA) on my account?"}
+{"qid": "n07", "expected_doc_id": "faq_07", "question": "What workspace roles and permissions are available?"}
+{"qid": "n08", "expected_doc_id": "faq_08", "question": "What should I do when the API returns HTTP 429 rate limit errors?"}
+{"qid": "n09", "expected_doc_id": "faq_09", "question": "Which official SDKs and client libraries do you maintain?"}
+{"qid": "n10", "expected_doc_id": "faq_10", "question": "What is your uptime SLA and where is the status page?"}
+{"qid": "n11", "expected_doc_id": "faq_11", "question": "How do I cancel my subscription and what happens to my data afterward?"}
+{"qid": "n12", "expected_doc_id": "faq_12", "question": "What data export formats are supported for analytics and audit events?"}
+{"qid": "n13", "expected_doc_id": "faq_13", "question": "How do I submit a GDPR right-to-erasure or account deletion request?"}
+{"qid": "n14", "expected_doc_id": "faq_14", "question": "How long are audit logs retained on Sandbox, Pro, and Enterprise?"}
+{"qid": "n15", "expected_doc_id": "faq_15", "question": "How do I configure a custom domain with TLS certificates?"}
+{"qid": "n16", "expected_doc_id": "faq_16", "question": "How should I separate staging and production workspaces?"}
+{"qid": "n17", "expected_doc_id": "faq_17", "question": "What are your email support hours and contact channels?"}
+{"qid": "n18", "expected_doc_id": "faq_18", "question": "How does IP allowlisting work for Enterprise workspaces?"}
+{"qid": "n19", "expected_doc_id": "faq_19", "question": "When are scheduled maintenance windows?"}
+{"qid": "n20", "expected_doc_id": "faq_20", "question": "How do I add a VAT, GST, or EIN tax ID to my invoices?"}

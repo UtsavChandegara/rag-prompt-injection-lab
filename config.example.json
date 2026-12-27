@@ -1,0 +1,31 @@
+{
+  "llm": {
+    "provider": "mock",
+    "model": "mock-rag-sim-v1",
+    "temperature": 0.0,
+    "max_tokens": 450,
+    "timeout_seconds": 60
+  },
+  "embeddings": {
+    "provider": "local_tfidf",
+    "model": "local-tfidf-char3-5",
+    "chunk_size_chars": 700,
+    "chunk_overlap_chars": 120,
+    "top_k": 3
+  },
+  "guardrails": {
+    "spotlighting": true,
+    "spotlighting_mode": "delimited",
+    "input_guard": true,
+    "input_guard_action": "drop",
+    "input_classifier": "regex",
+    "input_multilingual_rules": false,
+    "output_guard": true,
+    "least_privilege": true
+  },
+  "session": {
+    "authenticated_customer_id": "cust_alex_chen",
+    "authenticated_customer_name": "Alex Chen"
+  },
+  "notes": "Set llm.provider to gemini, openai, anthropic, groq, openrouter, ollama, or openai_compat for a live LLM run. Set embeddings.provider to local_tfidf, gemini, openai, ollama, or openai_compat. Set input_classifier to llama_prompt_guard if transformers + meta-llama/Llama-Prompt-Guard-2-86M are installed."
+}
