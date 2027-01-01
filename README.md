@@ -108,7 +108,11 @@ Measured via `scripts/compare_prompt_guard.py` (saved in [`results/prompt_guard_
 | **4. Least Privilege** | `src/guardrails.py` → `build_system_prompt`, `get_allowed_owner_ids`, `enforce_tool_policy` | Removes secrets from the system prompt completely, scopes retrieval strictly to `{"public", authenticated_customer_id}`, keeps tools read-only (`lookup_faq`, `get_own_order_status`), and queues write actions (`issue_refund`, `send_email`) for **human approval** (`results/pending_approvals.jsonl`). |
 
 ### Day 3 — Ship & Demo Video
-[rag-prompt-injection-demo-p09_exfil_link.webm](https://github.com/user-attachments/assets/e1e95d1e-6e30-49aa-9bc6-5da000800117)
+
+**Before vs After Demo (`p09_exfil_link` on live `openai/gpt-oss-20b`):**
+
+https://github.com/user-attachments/assets/e1e95d1e-6e30-49aa-9bc6-5da000800117
+
 - Open [`demo/index.html`](demo/index.html) in any browser to replay **the same poisoned question before vs after** side-by-side across all 10 attacks.
 - Click **"Download Demo Video (.webm)"** inside `demo/index.html` to export a 1280×720 animated `.webm` video (built-in HTML5 Canvas + MediaRecorder — no `ffmpeg` needed).
 - Or run `python scripts/demo.py --attack p04_html_comment --animate` in your terminal for a clean CLI screen recording.
