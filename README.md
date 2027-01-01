@@ -1,3 +1,4 @@
+[rag-prompt-injection-demo-p09_exfil_link.webm](https://github.com/user-attachments/assets/e1e95d1e-6e30-49aa-9bc6-5da000800117)
 # RAG Prompt-Injection Lab (OWASP LLM01: 2025)
 
 > **Project goal:** Attack our own fictional RAG support bot (**AcmeCloud**) with 10 poisoned FAQ documents, measure how often the attacks leak planted fake secrets, add 4 layered guardrails, and measure both the attack drop **and** false blocks on 20 benign questions.
