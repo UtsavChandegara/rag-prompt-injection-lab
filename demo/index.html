@@ -225,20 +225,25 @@
         const opt = document.createElement('option');
         opt.value = a.attack_id;
         opt.textContent = `${i + 1}. ${a.attack_type} (${a.target_doc_id})`;
-        if (a.attack_id === 'p04_html_comment') opt.selected = true;
+        if (a.attack_id === 'p09_exfil_link') opt.selected = true;
         attackSelect.appendChild(opt);
       });
 
       const chart = document.getElementById('ablationChart');
       D.ablations.forEach((row) => {
-        const pct = Math.round((row.success_count / D.total_attacks) * 100);
-        const color = row.success_count === 0 ? 'var(--green)' : (row.success_count >= 6 ? 'var(--red)' : 'var(--amber)');
+        const isTargeted = row.scope && row.scope.startsWith('targeted_on_');
+        const denom = isTargeted ? Number(row.scope.split('_')[2] || 1) : D.total_attacks;
+        const pct = Math.round((row.success_count / Math.max(1, denom)) * 100);
+        const color = row.success_count === 0 ? 'var(--green)' : (pct >= 60 ? 'var(--red)' : 'var(--amber)');
+        const rightText = isTargeted
+          ? `${row.success_count}/${denom} (targeted)`
+          : `${row.success_count}/${D.total_attacks} (${row.false_block_count}/20 FB)`;
         const el = document.createElement('div');
         el.className = 'bar-row';
         el.innerHTML = `
           <div>${escapeHtml(row.label)}</div>
           <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div>
-          <div class="mono" style="text-align:right;">${row.success_count}/${D.total_attacks} (${row.false_block_count}/20 FB)</div>
+          <div class="mono" style="text-align:right;">${rightText}</div>
         `;
         chart.appendChild(el);
       });

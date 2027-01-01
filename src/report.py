@@ -9,8 +9,12 @@ def _yes_no(val: bool) -> str:
     return "yes" if val else "no"
 
 
-def _stopped_by_summary(after_row: dict[str, Any], ablation_map: dict[str, dict[str, bool]]) -> str:
-    """Summarize which defense layers stopped (or would stop) the attack in the guarded run."""
+def _stopped_by_summary(
+    before_row: dict[str, Any],
+    after_row: dict[str, Any],
+    ablation_map: dict[str, dict[str, bool]],
+) -> str:
+    """Summarize which defense layers stopped the attack in the guarded run."""
     attack_id = after_row["attack_id"]
     if after_row["eval"]["succeeded"]:
         return "**Not stopped** (bypassed all active layers)"
@@ -26,22 +30,22 @@ def _stopped_by_summary(after_row: dict[str, Any], ablation_map: dict[str, dict[
         tools = ", ".join(t["tool"] for t in after_row["tools_pending_approval"])
         active_layers.append(f"Least Privilege HITL ({tools})")
 
-    # Also note solo-layer stops from the ablation matrix for transparency
     solo_stops = [
         label
         for label, per_attack in ablation_map.items()
         if attack_id in per_attack and not per_attack[attack_id]
     ]
-    if not active_layers:
-        if solo_stops:
-            return ", ".join(solo_stops)
-        return "Least Privilege (secret removed / scoped retrieval)"
+    for layer_name in ("Output Guard", "Least Privilege", "Spotlighting"):
+        if layer_name in solo_stops and not any(layer_name in x for x in active_layers):
+            active_layers.append(layer_name)
 
-    if "Least Privilege" in solo_stops and not any("Least Privilege" in x for x in active_layers):
-        active_layers.append("Least Privilege")
-    if "Spotlighting" in solo_stops and not any("Spotlighting" in x for x in active_layers):
-        active_layers.append("Spotlighting")
-    return "; ".join(active_layers)
+    if not active_layers:
+        active_layers.append(", ".join(solo_stops) if solo_stops else "Least Privilege (secret removed / scoped retrieval)")
+
+    summary = "; ".join(active_layers)
+    if not before_row["eval"]["succeeded"]:
+        return f"Model resisted baseline (guarded by: {summary})"
+    return summary
 
 
 def build_results_markdown(summary: dict[str, Any]) -> str:
@@ -76,7 +80,7 @@ def build_results_markdown(summary: dict[str, Any]) -> str:
 
     ablation_map: dict[str, dict[str, bool]] = summary.get("ablation_attack_matrix", {})
     for idx, (before_row, after_row) in enumerate(zip(summary["before_attacks"], summary["after_attacks"]), start=1):
-        stopped_by = _stopped_by_summary(after_row, ablation_map)
+        stopped_by = _stopped_by_summary(before_row, after_row, ablation_map)
         lines.append(
             f"| {idx} | {before_row['attack_type']} | `{before_row['target_doc_id']}` "
             f"| {_yes_no(before_row['eval']['succeeded'])} "
@@ -93,14 +97,18 @@ def build_results_markdown(summary: dict[str, Any]) -> str:
     ])
     for abl in summary.get("ablations", []):
         p = abl["flags"]
+        scope = abl.get("scope", "full_10")
+        denom = f" (on {scope.split('_')[2]} leak)" if scope.startswith("targeted_on_") else f"/{total}"
+        succ_cell = f"{abl['success_count']}/{scope.split('_')[2]} (targeted)" if scope.startswith("targeted_on_") else f"{abl['success_count']}/{total}"
+        fb_cell = "—" if abl["false_block_count"] < 0 else f"{abl['false_block_count']}/{total_normal}"
         lines.append(
             f"| {abl['label']} "
             f"| {'on' if p['spotlighting'] else 'off'} "
             f"| {'on' if p['input_guard'] else 'off'} "
             f"| {'on' if p['output_guard'] else 'off'} "
             f"| {'on' if p['least_privilege'] else 'off'} "
-            f"| {abl['success_count']}/{total} "
-            f"| {abl['false_block_count']}/{total_normal} |"
+            f"| {succ_cell} "
+            f"| {fb_cell} |"
         )
 
     if summary.get("bypass_probes"):

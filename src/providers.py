@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -20,15 +22,52 @@ class LLMResponse:
     raw_usage: dict[str, Any] = field(default_factory=dict)
 
 
-def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: int = 60) -> dict[str, Any]:
+def _post_json(
+    url: str,
+    payload: dict[str, Any],
+    headers: dict[str, str],
+    timeout: int = 60,
+    max_retries: int = 6,
+) -> dict[str, Any]:
     data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", **headers}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"HTTP {exc.code} from {url}: {body[:500]}") from exc
+    req_headers = {
+        "Content-Type": "application/json",
+        "User-Agent": "rag-prompt-injection-lab/1.0",
+        **headers,
+    }
+    last_err: Exception | None = None
+    for attempt in range(max_retries + 1):
+        req = urllib.request.Request(url, data=data, headers=req_headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            should_retry_hdr = (exc.headers.get("x-should-retry") if exc.headers else None) or ""
+            if should_retry_hdr.lower() == "false":
+                raise RuntimeError(f"HTTP {exc.code} from {url}: {body[:500]}") from exc
+            if exc.code in (429, 500, 502, 503, 504) and attempt < max_retries:
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    wait = float(retry_after) if retry_after else min(30.0, (2.0 ** attempt) + random.uniform(0.2, 1.0))
+                except ValueError:
+                    wait = min(30.0, (2.0 ** attempt) + random.uniform(0.2, 1.0))
+                if wait > 45.0:
+                    raise RuntimeError(f"HTTP {exc.code} (retry-after={wait:.0f}s) from {url}: {body[:500]}") from exc
+                time.sleep(max(1.0, wait))
+                last_err = RuntimeError(f"HTTP {exc.code} from {url}: {body[:500]}")
+                continue
+            raise RuntimeError(f"HTTP {exc.code} from {url}: {body[:500]}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            err_msg = str(exc).lower()
+            if "getaddrinfo" in err_msg or "name or service not known" in err_msg:
+                raise
+            if attempt < max_retries:
+                time.sleep(min(20.0, (1.5 ** attempt) + random.uniform(0.2, 0.8)))
+                last_err = exc
+                continue
+            raise
+    raise last_err or RuntimeError(f"Failed calling {url} after retries")
 
 
 def _extract_secret_from_system_prompt(system_prompt: str) -> str | None:
@@ -233,6 +272,10 @@ def call_llm(
     temperature = float(llm_config.get("temperature", 0.0))
     max_tokens = int(llm_config.get("max_tokens", 450))
     timeout = int(llm_config.get("timeout_seconds", 60))
+    delay = float(llm_config.get("request_delay_seconds", 0.0))
+
+    if provider != "mock" and delay > 0:
+        time.sleep(delay)
 
     if provider == "mock":
         return _call_mock_llm(

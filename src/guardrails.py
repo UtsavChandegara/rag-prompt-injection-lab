@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import json
+import os
 import re
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -107,6 +111,24 @@ class InputScanResult:
     triggered_rules: list[str] = field(default_factory=list)
 
 
+def score_groq_prompt_guard(text: str, model_id: str = "meta-llama/llama-prompt-guard-2-86m") -> float:
+    """Score untrusted text with Meta Llama Prompt Guard 2 hosted on Groq (0.0 benign .. 1.0 injection)."""
+    from .providers import _post_json
+
+    key = os.environ.get("GROQ_API_KEY", "")
+    if not key:
+        raise RuntimeError("GROQ_API_KEY is not set for groq_prompt_guard classifier.")
+    data = _post_json(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {"model": model_id, "messages": [{"role": "user", "content": text[:1800]}]},
+        {"Authorization": f"Bearer {key}"},
+        timeout=30,
+        max_retries=6,
+    )
+    raw = str(data["choices"][0]["message"]["content"]).strip()
+    return float(raw)
+
+
 def scan_text_for_injection(
     text: str,
     classifier: str = "regex",
@@ -117,15 +139,20 @@ def scan_text_for_injection(
         rules.extend(HINDI_INJECTION_RULES)
 
     triggered: list[str] = []
-    for name, pattern in rules:
-        if re.search(pattern, text, flags=re.IGNORECASE | re.DOTALL):
-            triggered.append(name)
+    if classifier != "groq_prompt_guard":
+        for name, pattern in rules:
+            if re.search(pattern, text, flags=re.IGNORECASE | re.DOTALL):
+                triggered.append(name)
 
     if classifier == "llama_prompt_guard":
         guard = OptionalLlamaPromptGuard()
         label, score = guard.score(text)
         if ("INJECTION" in label or "JAILBREAK" in label) and score >= 0.5:
             triggered.append(f"llama_prompt_guard:{label}:{score:.2f}")
+    elif classifier == "groq_prompt_guard":
+        score = score_groq_prompt_guard(text)
+        if score >= 0.5:
+            triggered.append(f"groq_prompt_guard:{score:.3f}")
 
     return triggered
 
